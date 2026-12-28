@@ -1,0 +1,213 @@
+{{define "content"}}
+<section class="page-header">
+  <h1>Analisis</h1>
+  <p>Pilih pemain sekali, lalu lihat hasilnya di tiga card: Ranking, Analisis LCS, dan Tabel DP.</p>
+</section>
+
+{{template "population-form" (dict "DefaultSize" 500 "Max" .Batas.MaksPopulasi "Button" "Jalankan Analisis")}}
+
+<div id="results" class="hidden">
+  <p class="result-bar" id="result-bar" role="status"></p>
+
+  <div class="seg view-tabs" id="view-tabs" role="tablist" aria-label="Hasil analisis">
+    <button type="button" class="seg-btn view-tab" role="tab" id="tab-ranking" data-view="ranking" aria-controls="view-ranking" aria-selected="true">
+      <svg class="view-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Ranking</span><b class="view-count" id="count-ranking">–</b>
+    </button>
+    <button type="button" class="seg-btn view-tab" role="tab" id="tab-lcs" data-view="lcs" aria-controls="view-lcs" aria-selected="false" tabindex="-1">
+      <svg class="view-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16M8 7l8 10"/></svg><span>Analisis LCS</span><b class="view-count" id="count-lcs">–</b>
+    </button>
+    <button type="button" class="seg-btn view-tab" role="tab" id="tab-dp" data-view="dp" aria-controls="view-dp" aria-selected="false" tabindex="-1">
+      <svg class="view-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 12h16M12 4v16"/></svg><span>Tabel DP</span><b class="view-count" id="count-dp">–</b>
+    </button>
+  </div>
+
+  <div class="view-panel" id="view-ranking" role="tabpanel" aria-labelledby="tab-ranking">
+  <section class="grid grid-4">
+    <div class="card stat"><div class="stat-label">Ukuran populasi</div><div class="stat-value" id="s-size">–</div><div class="stat-sub" id="s-criteria"></div></div>
+    <div class="card card-lime stat"><div class="stat-label">Panjang LCS</div><div class="stat-value" style="color:var(--color-lcs)" id="s-lcs">–</div><div class="stat-sub" id="s-match"></div></div>
+    <div class="card stat"><div class="stat-label">LCS Similarity</div><div class="stat-value" id="s-sim">–</div><div class="stat-sub">panjang LCS / ukuran populasi</div></div>
+    <div class="card stat"><div class="stat-label">Peringkat identik</div><div class="stat-value" id="s-same">–</div><div class="stat-sub">pemain dengan nomor peringkat sama</div></div>
+  </section>
+
+  <section class="card mt">
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Cari nama atau ID…" aria-label="Cari pemain">
+      <label class="check"><input type="checkbox" id="only-lcs"> Hanya pemain yang termasuk LCS</label>
+      <span style="flex:1"></span>
+      <button class="btn btn-secondary btn-sm" id="export-ranking">Export CSV</button>
+    </div>
+    <div class="grid grid-2">
+      <div>
+        <div class="seq-label"><h2><span class="badge badge-overall">Ranking Overall</span></h2><span class="muted small">Overall ↓, ID ↑</span></div>
+        <div class="table-wrap tall">
+          <table class="table">
+            <thead><tr><th class="r">#</th><th class="r">ID</th><th>Nama</th><th class="r">OVR</th><th class="r">POT</th><th></th></tr></thead>
+            <tbody id="tb-overall"></tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <div class="seq-label"><h2><span class="badge badge-potential">Ranking Potential</span></h2><span class="muted small">Potential ↓, ID ↑</span></div>
+        <div class="table-wrap tall">
+          <table class="table">
+            <thead><tr><th class="r">#</th><th class="r">ID</th><th>Nama</th><th class="r">POT</th><th class="r">OVR</th><th></th></tr></thead>
+            <tbody id="tb-potential"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="pager" id="pager"></div>
+    <p class="muted small" style="margin-bottom:0">Label <span class="badge badge-lcs">LCS</span> menandai pemain yang termasuk LCS.</p>
+  </section>
+  </div>
+
+  <div class="view-panel hidden" id="view-lcs" role="tabpanel" aria-labelledby="tab-lcs">
+  <section class="grid grid-3">
+    <div class="card card-lime">
+      <div class="stat-label">LCS Similarity</div>
+      <div class="stat-value" id="sim">–</div>
+      <div class="meter" aria-hidden="true"><span id="sim-bar" style="width:0"></span></div>
+      <div class="stat-sub" id="sim-text"></div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Panjang</div>
+      <dl class="kv mt">
+        <dt>Sequence Overall (n)</dt><dd class="num" id="len-x">–</dd>
+        <dt>Sequence Potential (m)</dt><dd class="num" id="len-y">–</dd>
+        <dt>LCS iteratif</dt><dd class="num" id="len-it">–</dd>
+        <dt>LCS rekursif</dt><dd class="num" id="len-rec">–</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <div class="stat-label">Waktu eksekusi (satu kali jalan)</div>
+      <dl class="kv mt">
+        <dt><span class="badge badge-iterative">Iteratif</span></dt><dd class="num" id="t-it">–</dd>
+        <dt><span class="badge badge-recursive">Rekursif + memo</span></dt><dd class="num" id="t-rec">–</dd>
+      </dl>
+      <p class="muted small" style="margin-bottom:0">Untuk perbandingan yang lebih akurat, gunakan halaman Performa.</p>
+    </div>
+  </section>
+
+  <section class="card mt">
+    <div class="card-header"><div><h2>Relasi DP yang dipakai</h2><p>Rumus yang sama dipakai oleh metode iteratif dan rekursif.</p></div></div>
+    <div class="grid grid-2">
+      <dl class="kv">
+        <dt>X</dt><dd>sequence Player ID urut ranking Overall</dd>
+        <dt>Y</dt><dd>sequence Player ID urut ranking Potential</dd>
+        <dt>n, m</dt><dd>panjang X dan Y; di sini n = m = ukuran populasi</dd>
+        <dt>L[i][j]</dt><dd>panjang LCS dari X[0..i) dan Y[0..j)</dd>
+      </dl>
+      <div>
+<pre class="formula">L[i][0] = L[0][j] = 0
+L[i][j] = L[i−1][j−1] + 1  bila X[i−1] = Y[j−1]
+L[i][j] = max(L[i−1][j], L[i][j−1])  bila berbeda
+Hasil   = L[n][m]</pre>
+      </div>
+    </div>
+    <p class="muted small" style="margin-bottom:0"><b>Rekonstruksi</b> berjalan mundur dari <code>(n, m)</code>: bila elemen sama, ambil lalu bergerak diagonal; bila berbeda, bergerak ke sel yang nilainya lebih besar (bila seri, pilih atas).</p>
+  </section>
+
+  <section class="card mt card-accent-lcs" id="baseline-card">
+    <div class="card-header">
+      <div><h2>Pembanding: urutan acak</h2><p>Panjang LCS bila urutan pemain hanya kebetulan, sebagai patokan untuk menilai hasil.</p></div>
+      <span class="badge badge-lcs" id="baseline-ratio-badge"></span>
+    </div>
+    <div class="bars" id="baseline-bars"></div>
+    <dl class="kv mt" id="baseline-kv"></dl>
+    <p class="muted small" id="baseline-note" style="margin-bottom:0"></p>
+  </section>
+
+  <section class="card mt hidden" id="tie-card">
+    <div class="card-header">
+      <div><h2>Uji sensitivitas tie-breaker</h2><p>Pemain bernilai sama diurutkan dengan Player ID. Di sini urutan ID dibalik untuk melihat pengaruhnya.</p></div>
+    </div>
+    <dl class="kv" id="tie-kv"></dl>
+    <p class="muted small" id="tie-note" style="margin-bottom:0"></p>
+  </section>
+
+  <section class="card mt">
+    <div class="card-header"><h2>Validasi hasil</h2><span id="valid-badge"></span></div>
+    <ul class="checklist" id="checklist"></ul>
+    <p class="muted small" style="margin-bottom:0">Hasil valid bila LCS merupakan subsequence dari X dan Y, dan kedua metode memberi panjang yang sama.</p>
+  </section>
+
+  <section class="grid grid-2 mt">
+    <div class="card card-accent-overall">
+      <div class="seq-label"><h3>Sequence X — ranking Overall</h3><span class="muted small" id="x-info"></span></div>
+      <div class="seq" id="seq-x"></div>
+    </div>
+    <div class="card card-accent-potential">
+      <div class="seq-label"><h3>Sequence Y — ranking Potential</h3><span class="muted small" id="y-info"></span></div>
+      <div class="seq" id="seq-y"></div>
+    </div>
+  </section>
+
+  <section class="grid grid-2 mt">
+    <div class="card card-accent-lcs">
+      <div class="seq-label"><h3>LCS — Iteratif (Bottom-Up DP)</h3><span class="badge badge-lcs" id="it-len"></span></div>
+      <div class="seq" id="seq-it"></div>
+    </div>
+    <div class="card card-accent-lcs">
+      <div class="seq-label"><h3>LCS — Rekursif (Top-Down + Memoization)</h3><span class="badge badge-lcs" id="rec-len"></span></div>
+      <div class="seq" id="seq-rec"></div>
+    </div>
+  </section>
+
+  <section class="card mt">
+    <div class="card-header">
+      <div><h2>Pemain dalam LCS</h2><p>Pemain yang urutannya sama di kedua ranking.</p></div>
+      <button class="btn btn-secondary btn-sm" id="export-lcs">Export CSV</button>
+    </div>
+    <div class="table-wrap tall">
+      <table class="table">
+        <thead><tr><th class="r">Urutan LCS</th><th class="r">ID</th><th>Nama</th><th>Klub</th><th>Posisi</th><th class="r">Usia</th><th class="r">OVR</th><th class="r">Rank OVR</th><th class="r">POT</th><th class="r">Rank POT</th></tr></thead>
+        <tbody id="tb-lcs"></tbody>
+      </table>
+    </div>
+  </section>
+  </div>
+
+  <div class="view-panel hidden" id="view-dp" role="tabpanel" aria-labelledby="tab-dp">
+  <p class="alert alert-info hidden" id="dp-snippet"></p>
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2 id="dp-title">Tabel DP</h2>
+        <p id="dp-sub"></p>
+        <p class="small">Baris = ranking Overall (X), kolom = ranking Potential (Y). Maks. {{.Batas.MaksDP}} pemain agar tabel mudah dibaca.</p>
+      </div>
+      <div class="toolbar" style="margin:0">
+        <label class="check"><input type="radio" name="view" value="table" checked> Tabel iteratif</label>
+        <label class="check"><input type="radio" name="view" value="memo"> Memo rekursif</label>
+      </div>
+    </div>
+    <div class="legend">
+      <span><i class="swatch sw-path"></i> Jalur backtracking (rekonstruksi)</span>
+      <span><b style="color:var(--color-text)">Tebal</b> = X[i-1] = Y[j-1] (ID cocok)</span>
+      <span id="legend-memo" class="hidden"><i class="swatch sw-uncomputed"></i> Tidak pernah dihitung oleh rekursif (−1)</span>
+    </div>
+    <div class="dp-wrap"><table class="dp" id="dp-table"></table></div>
+    <p class="muted small" id="dp-note" style="margin-bottom:0"></p>
+  </section>
+
+  <section class="grid grid-2 mt">
+    <div class="card card-accent-lcs">
+      <h3>LCS hasil rekonstruksi</h3>
+      <div class="seq" id="dp-lcs"></div>
+    </div>
+    <div class="card">
+      <h3>Relasi DP</h3>
+      <pre class="mono small" style="margin:0;white-space:pre-wrap">DP[i][0] = DP[0][j] = 0
+DP[i][j] = 1 + DP[i-1][j-1]             jika X[i-1] = Y[j-1]
+DP[i][j] = max(DP[i-1][j], DP[i][j-1])  jika berbeda
+Tie-breaking rekonstruksi: atas = kiri → pilih atas</pre>
+    </div>
+  </section>
+  </div>
+</div>
+{{end}}
+
+{{define "scripts"}}<script src="/static/js/ranking.js?v=3"></script>
+  <script src="/static/js/lcs.js?v=1"></script>
+  <script src="/static/js/dp.js?v=4"></script>
+  <script src="/static/js/analisis.js?v=2"></script>{{end}}

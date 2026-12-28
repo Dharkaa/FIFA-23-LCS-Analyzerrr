@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Judul}} · FIFA 23 LCS Analyzer</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=14">
+</head>
+<body data-page="{{.Aktif}}"
+      data-max-population="{{.Batas.MaksPopulasi}}"
+      data-max-dp="{{.Batas.MaksDP}}"
+      data-max-benchmark="{{.Batas.MaksUkuranBenchmark}}"
+      data-max-repetitions="{{.Batas.MaksPengulangan}}"
+      data-player-count="{{if .Ringkasan}}{{.Ringkasan.JumlahPemain}}{{else}}0{{end}}">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/"><span class="brand-mark">LCS</span> FIFA 23 LCS Analyzer</a>
+      <nav class="nav" aria-label="Navigasi utama">
+        <a href="/" class="{{if eq .Aktif "index"}}active{{end}}">Dashboard</a>
+        <a href="/analisis" class="{{if eq .Aktif "analisis"}}active{{end}}">Analisis</a>
+        <a href="/performance" class="{{if eq .Aktif "performance"}}active{{end}}">Performa</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    {{if .PesanGagalMuat}}
+    <div class="alert alert-error" style="margin-bottom:20px">
+      <strong>Dataset gagal dimuat.</strong> {{.PesanGagalMuat}}<br>
+      Pastikan file <code>FIFA23_official_data.csv</code> berada di <code>dataset/raw/</code> lalu jalankan ulang server.
+    </div>
+    {{end}}
+    {{template "content" .}}
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <dl class="footer-info">
+        <div><dt>Nama Kelompok</dt><dd>Kelompok 12</dd></div>
+        <div><dt>Kelas</dt><dd>IF 49-12</dd></div>
+        <div><dt>Nama</dt><dd>Muhammad Farhan Putra Maulana &amp; Muhammad Danish Arrafisya Maula</dd></div>
+      </dl>
+    </div>
+  </footer>
+
+  <script src="/static/js/app.js?v=8"></script>
+  <script src="/static/js/dropdown.js?v=3"></script>
+  <script src="/static/js/nav.js?v=4"></script>
+  {{block "scripts" .}}{{end}}
+</body>
+</html>

@@ -1,0 +1,55 @@
+{{define "population-form"}}
+<form class="card population-form" id="population-form" novalidate>
+  <div class="card-header">
+    <div>
+      <h2>Populasi analisis</h2>
+      <p>Pilih pemain yang ingin dianalisis. Pemain yang sama dipakai untuk kedua ranking.</p>
+      <ol class="muted small pop-steps">
+        <li>Pilih mode: <b>sampel</b> (N pemain acak) atau <b>seluruh pemain</b>.</li>
+        <li>Isi <b>seed</b> untuk mode sampel. Seed yang sama selalu memberi pemain yang sama.</li>
+        <li>Tambahkan filter posisi, klub, atau usia bila perlu, lalu jalankan.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="form-grid">
+    <div class="field">
+      <label for="f-mode">Mode populasi</label>
+      <select id="f-mode" name="mode">
+        <option value="sample">Sampel acak</option>
+        <option value="all_valid">Seluruh pemain</option>
+      </select>
+    </div>
+    <div class="field" data-sample-only>
+      <label for="f-size">Ukuran sampel (N)</label>
+      <input id="f-size" name="sample_size" type="number" min="1" step="1" value="{{.DefaultSize}}">
+      <div class="hint">Maks. {{fmtInt .Max}} pemain. Bila yang cocok lebih sedikit, semuanya dipakai.</div>
+    </div>
+    <div class="field" data-sample-only>
+      <label for="f-seed">Seed</label>
+      <input id="f-seed" name="seed" type="number" step="1" value="42">
+    </div>
+    <div class="field">
+      <label for="f-position">Posisi</label>
+      <select id="f-position" name="position"><option value="">Semua posisi</option></select>
+    </div>
+    <div class="field">
+      <label for="f-club">Klub</label>
+      <input id="f-club" name="club" list="club-list" placeholder="Semua klub" autocomplete="off">
+      <datalist id="club-list"></datalist>
+    </div>
+    <div class="field">
+      <label for="f-age-min">Usia min</label>
+      <input id="f-age-min" name="age_min" type="number" min="1" step="1" placeholder="—">
+    </div>
+    <div class="field">
+      <label for="f-age-max">Usia maks</label>
+      <input id="f-age-max" name="age_max" type="number" min="1" step="1" placeholder="—">
+    </div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit" id="submit-btn">{{.Button}}</button>
+    <span class="muted small" id="form-note"></span>
+  </div>
+  <div class="alert alert-error mt hidden" id="form-error" role="alert"></div>
+</form>
+{{end}}
