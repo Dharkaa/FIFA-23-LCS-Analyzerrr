@@ -78,6 +78,14 @@
     if (openInstance && openInstance !== this) openInstance.close();
     this.refreshItems();
     this.renderList();
+    // Buka ke atas bila ruang di bawah tidak cukup dan ruang di atas lebih lega.
+    var rect = this.root.getBoundingClientRect();
+    var need = Math.min(this.panel.scrollHeight || 0, 240) + 12;
+    var below = window.innerHeight - rect.bottom, above = rect.top;
+    this.root.classList.toggle("dd-up", below < need && above > below);
+    // Angkat card pembungkus agar panel tidak tertutup card berikutnya.
+    this.host = this.root.closest(".card, section, form");
+    if (this.host) this.host.classList.add("has-open-dd");
     this.root.classList.add("is-open");
     this.ariaHost().setAttribute("aria-expanded", "true");
     openInstance = this;
@@ -88,6 +96,7 @@
 
   Base.prototype.close = function () {
     this.root.classList.remove("is-open");
+    if (this.host) { this.host.classList.remove("has-open-dd"); this.host = null; }
     this.ariaHost().setAttribute("aria-expanded", "false");
     this.ariaHost().removeAttribute("aria-activedescendant");
     this.active = -1;

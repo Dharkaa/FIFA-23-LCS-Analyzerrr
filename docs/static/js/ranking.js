@@ -1,29 +1,19 @@
-/* Halaman Ranking Comparison. */
+/* Card Ranking di halaman Analisis. */
 (function () {
   "use strict";
   var PAGE = 50;
   var state = { data: null, byOverall: [], byPotential: [], page: 0 };
   var $ = function (id) { return document.getElementById(id); };
 
-  var form = new App.PopulationForm($("population-form"));
-  var run = form.onSubmit(async function (cfg) {
-    var data = await App.api("/api/ranking/compare", cfg);
+  /** Isi card Ranking dari response /api/ranking/compare. */
+  App.views.ranking = function (data) {
     state.data = data;
     state.byOverall = data.players;
     state.byPotential = data.players.slice().sort(function (a, b) { return a.rank_potential - b.rank_potential; });
     state.page = 0;
     renderSummary(data);
-    App.renderBaseline(data);
     renderTables();
-    $("results").classList.remove("hidden");
-    $("to-analysis").href = "/analysis?" + form.toQuery();
-    App.store.set("lastRun", {
-      criteria: data.population.criteria, size: data.population_size, lcs: data.lcs_length,
-      similarity: data.similarity_percent, at: Date.now()
-    });
-  }, "Membandingkan…");
-
-  form.filtersLoaded.then(function () { if (form.hasQuery) run(); });
+  };
 
   function renderSummary(d) {
     $("s-size").textContent = App.fmtInt(d.population_size);
@@ -84,7 +74,7 @@
   $("q").addEventListener("input", function () { state.page = 0; renderTables(); });
   $("only-lcs").addEventListener("change", function () { state.page = 0; renderTables(); });
 
-  $("export").addEventListener("click", function () {
+  $("export-ranking").addEventListener("click", function () {
     if (!state.data) return;
     var rows = [["rank_overall", "rank_potential", "id", "name", "overall", "potential", "club", "position", "age", "in_lcs"]];
     state.byOverall.forEach(function (p) {

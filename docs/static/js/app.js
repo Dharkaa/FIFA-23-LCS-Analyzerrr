@@ -81,8 +81,9 @@
     get: function (k) {
       try { return JSON.parse(localStorage.getItem("lcs:" + k)); } catch (e) { return null; }
     },
+    /** Mengembalikan false bila gagal (mis. kuota penyimpanan browser penuh). */
     set: function (k, v) {
-      try { localStorage.setItem("lcs:" + k, JSON.stringify(v)); } catch (e) { /* abaikan */ }
+      try { localStorage.setItem("lcs:" + k, JSON.stringify(v)); return true; } catch (e) { return false; }
     }
   };
 
@@ -139,7 +140,7 @@
       var cur = sel.value;
       (f.positions || []).forEach(function (p) {
         var o = document.createElement("option");
-        o.value = p.value; o.textContent = p.value + " (" + fmtInt(p.count) + ")";
+        o.value = p.value; o.textContent = p.value;
         sel.appendChild(o);
       });
       if (!(f.positions || []).length) sel.disabled = true;
@@ -175,15 +176,15 @@
     var hasFilter = c.filters.position || c.filters.club || c.filters.age_min || c.filters.age_max;
     if (c.mode === "all_valid" && !hasFilter && limits.playerCount > this.max) {
       this.noteEl.innerHTML = '<span class="badge badge-warning">⚠ ' + fmtInt(limits.playerCount) +
-        " pemain melebihi batas aman " + fmtInt(this.max) + " — tambahkan filter atau gunakan sampel</span>";
+        " pemain melebihi batas " + fmtInt(this.max) + " — tambahkan filter atau gunakan sampel</span>";
     } else if (n && n > this.max) {
-      this.noteEl.innerHTML = '<span class="badge badge-warning">⚠ Ukuran sampel melebihi batas aman ' + fmtInt(this.max) + "</span>";
+      this.noteEl.innerHTML = '<span class="badge badge-warning">⚠ Maksimal ' + fmtInt(this.max) + " pemain. Tetap bisa dijalankan kalau data yang cocok tidak lebih dari itu</span>";
     } else if (n && n > 2000) {
-      this.noteEl.textContent = "Input besar: tabel DP ±" + fmtBytes(4 * (n + 1) * (n + 1)) + " per algoritma, proses dapat memakan beberapa detik.";
+      this.noteEl.textContent = "Data besar: proses bisa memakan beberapa detik.";
     } else if (c.mode === "all_valid" && !hasFilter && limits.playerCount > 2000) {
       var all = limits.playerCount;
-      this.noteEl.textContent = "Seluruh " + fmtInt(all) + " pemain: tabel DP ±" + fmtBytes(4 * (all + 1) * (all + 1)) +
-        " per algoritma (4 × (N+1)² byte). Pastikan RAM cukup; proses dapat memakan waktu lama.";
+      this.noteEl.textContent = "Seluruh " + fmtInt(all) + " pemain butuh memori ±" + fmtBytes(4 * (all + 1) * (all + 1)) +
+        " dan bisa memakan waktu lama.";
     } else {
       this.noteEl.textContent = "";
     }
@@ -211,7 +212,6 @@
     var c = this.config().population;
     if (c.mode === "sample") {
       if (!c.sample_size || c.sample_size < 1) return "Ukuran sampel harus bilangan bulat lebih dari 0.";
-      if (c.sample_size > this.max) return "Ukuran sampel melebihi batas aman " + fmtInt(this.max) + ".";
     }
     var f = c.filters;
     if (f.age_min != null && f.age_max != null && f.age_min > f.age_max) return "Usia min lebih besar dari usia maks.";
@@ -263,7 +263,7 @@
     return go;
   };
 
-  /** Render daftar Player ID sebagai chip; ID di lcsSet diberi sorotan ungu. */
+  /** Render daftar Player ID sebagai chip; ID di lcsSet diberi sorotan lime. */
   function renderSeq(el, ids, lcsSet, limit) {
     limit = limit || 300;
     var show = ids.slice(0, limit);
@@ -305,7 +305,7 @@
     var kv = document.getElementById("baseline-kv");
     if (kv) {
       var trialsText = fmtInt(b.trials) + (b.requested_trials && b.requested_trials !== b.trials
-        ? " (diminta " + fmtInt(b.requested_trials) + ", dikurangi otomatis karena N besar)" : "");
+        ? " (dikurangi dari " + fmtInt(b.requested_trials) + " karena data besar)" : "");
       kv.innerHTML =
         "<dt>Jumlah trial</dt><dd>" + trialsText + "</dd>" +
         "<dt>Seed</dt><dd>" + esc(b.seed) + "</dd>" +
@@ -314,9 +314,7 @@
         "<dt>Rata-rata similarity acak</dt><dd>" + fmtPct(b.mean_similarity_percent) + "</dd>" +
         "<dt>2√N (perkiraan teoretis)</dt><dd>≈ " + nf1.format(b.theoretical_2sqrt_n) + "</dd>";
     }
-    note.textContent = "Urutan acak dibuat dengan mengacak sequence Overall (Fisher–Yates ber-seed) sebanyak " + fmtInt(b.trials) + " kali; " +
-      "setiap trial dihitung LCS-nya terhadap sequence Overall. Nilai 2√N adalah perkiraan teoretis asimtotik untuk dua permutasi acak, bukan hasil pengukuran. " +
-      verdict + " Bandingkan rasio ini antar-populasi berukuran sama; persentase LCS cenderung mengecil saat N membesar.";
+    note.textContent = verdict + " Patokan ini adalah rata-rata LCS dari " + fmtInt(b.trials) + " urutan yang diacak.";
   }
 
   // Uji sensitivitas tie-breaker: eksperimen terpisah, tidak mengubah hasil utama.
@@ -335,13 +333,13 @@
       "<dt>Pemain dengan nilai seri</dt><dd>Overall " + fmtInt(t.tied_overall) + " · Potential " + fmtInt(t.tied_potential) + " dari " + fmtInt(d.population_size) + "</dd>";
     var pct = d.population_size > 0 ? 100 * Math.abs(t.delta) / d.population_size : 0;
     document.getElementById("tie-note").textContent =
-      "Overall dan Potential berupa bilangan bulat sehingga banyak pemain bernilai sama; urutan di dalam kelompok seri ditentukan tie-breaker. " +
-      (t.delta === 0 ? "Pada populasi ini, mengganti tie-breaker tidak mengubah panjang LCS."
-        : "Pada populasi ini, mengganti tie-breaker mengubah panjang LCS sebesar " + fmtPct(pct) + " dari N.") +
-      " Hasil utama tetap memakai Player ID ascending; angka alternatif hanya untuk menilai sensitivitas.";
+      (t.delta === 0 ? "Mengganti urutan ID tidak mengubah panjang LCS pada populasi ini."
+        : "Mengganti urutan ID mengubah panjang LCS sebesar " + fmtPct(pct) + " dari ukuran populasi.") +
+      " Hasil utama tetap memakai Player ID dari kecil ke besar.";
   }
 
   window.App = {
+    views: {}, // fungsi pengisi card halaman Analisis (ranking.js, lcs.js, dp.js)
     limits: limits, esc: esc, fmtInt: fmtInt, fmtPct: fmtPct, fmtMs: fmtMs, fmtBytes: fmtBytes,
     api: api, store: store, downloadCSV: downloadCSV, setBusy: setBusy,
     PopulationForm: PopulationForm, renderSeq: renderSeq, renderBaseline: renderBaseline, renderTieSensitivity: renderTieSensitivity

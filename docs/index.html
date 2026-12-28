@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dashboard · FIFA 23 LCS Analyzer</title>
-  <link rel="stylesheet" href="./static/css/style.css?v=7">
+  <link rel="stylesheet" href="./static/css/style.css?v=14">
 </head>
 <body data-page="index"
       data-max-population="3000"
@@ -17,10 +17,7 @@
       <a class="brand" href="./"><span class="brand-mark">LCS</span> FIFA 23 LCS Analyzer</a>
       <nav class="nav" aria-label="Navigasi utama">
         <a href="./" class="active">Dashboard</a>
-        <a href="./dataset/" class="">Dataset</a>
-        <a href="./ranking/" class="">Ranking</a>
-        <a href="./analysis/" class="">Analisis LCS</a>
-        <a href="./dp/" class="">Tabel DP</a>
+        <a href="./analisis/" class="">Analisis</a>
         <a href="./performance/" class="">Performa</a>
       </nav>
     </div>
@@ -29,17 +26,48 @@
   <main class="container">
     
     
-<section class="page-header">
+<section class="hero">
   <div class="eyebrow">Tugas Besar · Analisis Algoritma</div>
-  <h1>FIFA 23 LCS Analyzer</h1>
-  <p>Membandingkan urutan peringkat pemain berdasarkan <span class="badge badge-overall">Overall</span> dan
-    <span class="badge badge-potential">Potential</span> menggunakan <strong>Longest Common Subsequence</strong>,
-    dengan dua implementasi: iteratif (bottom-up DP) dan rekursif (top-down DP + memoization).</p>
+  <div class="hero-grid">
+    <h1>Seberapa selaras ranking <em>Overall</em> dan <em>Potential</em> pemain FIFA 23?</h1>
+    <div class="hero-side">
+      <p>FIFA 23 LCS Analyzer membandingkan dua urutan peringkat pemain dengan <strong>Longest Common Subsequence</strong>,
+        lewat dua implementasi: iteratif (bottom-up DP) dan rekursif (top-down DP + memoization).</p>
+      <div class="form-actions">
+        <a class="btn btn-primary" href="./analisis/">Mulai Analisis</a>
+      </div>
+    </div>
+  </div>
+  
+  <div class="hero-metrics">
+    <div class="ring-wrap">
+      <div class="ring" id="sim-ring" role="img" aria-label="LCS Similarity analisis terakhir: belum ada"><span id="sim-ring-text">–</span></div>
+      <div class="metric-label">LCS Similarity analisis terakhir</div>
+    </div>
+    <div><div class="metric-label">Pemain valid</div><div class="metric-value">17.660</div></div>
+    <div><div class="metric-label">Rentang Overall</div><div class="metric-value">43–91<sup>OVR</sup></div></div>
+    <div><div class="metric-label">Rentang Potential</div><div class="metric-value">42–95<sup>POT</sup></div></div>
+  </div>
+  
+  <nav class="flow" aria-label="Alur kerja">
+    <a href="./analisis/#ranking" class="is-start"><span class="dot"></span><span>Ranking<small>Overall vs Potential</small></span></a>
+    <a href="./analisis/#lcs"><span class="dot"></span><span>Analisis LCS<small>iteratif &amp; rekursif</small></span></a>
+    <a href="./analisis/#dp"><span class="dot"></span><span>Tabel DP<small>jalur rekonstruksi</small></span></a>
+    <a href="./performance/"><span class="dot"></span><span>Performa<small>benchmark waktu</small></span></a>
+  </nav>
 </section>
+
+<div class="section-head">
+  <div>
+    <div class="eyebrow">Ringkasan dataset</div>
+    <h2>Satu dataset, dua ranking,<br>satu ukuran kesamaan.</h2>
+  </div>
+  <p>Gambaran singkat data pemain FIFA 23 yang dianalisis.</p>
+</div>
 
 
 <section class="grid grid-4">
-  <div class="card stat">
+  <div class="card card-lime stat">
     <div class="stat-label">Pemain valid</div>
     <div class="stat-value">17.660</div>
     <div class="stat-sub">dari 17.660 baris dibaca</div>
@@ -68,20 +96,19 @@
   <div class="card">
     <h2>Cara kerja</h2>
     <ol class="steps mt">
-      <li><div>Muat dan validasi <code>FIFA23_official_data.csv</code>, lalu bentuk <strong>satu populasi</strong> (semua pemain, filter, atau sampel ber-seed).</div></li>
-      <li><div>Salin populasi dua kali: urutkan berdasarkan Overall ↓ dan Potential ↓. Nilai sama diurutkan dengan Player ID ↑.</div></li>
-      <li><div>Bentuk dua sequence Player ID, lalu jalankan LCS iteratif dan rekursif pada pasangan sequence yang identik.</div></li>
-      <li><div>Validasi: panjang kedua hasil sama dan sequence LCS adalah subsequence dari kedua ranking.</div></li>
+      <li><div>Pilih <strong>satu populasi</strong> pemain: semua pemain, hasil filter, atau sampel.</div></li>
+      <li><div>Urutkan populasi itu dua kali: berdasarkan Overall dan berdasarkan Potential.</div></li>
+      <li><div>Cari LCS dari kedua urutan dengan metode iteratif dan rekursif.</div></li>
+      <li><div>Periksa bahwa kedua metode memberi panjang LCS yang sama dan hasilnya valid.</div></li>
     </ol>
   </div>
   <div class="card card-accent-lcs">
-    <h2>Analisis terakhir</h2>
+    <div class="last-head"><h2>Analisis terakhir</h2><span class="last-time hidden" id="last-time"></span></div>
     <div id="last-run" class="mt">
-      <p class="muted">Belum ada analisis di browser ini. Mulai dari halaman Ranking Comparison.</p>
+      <p class="muted">Belum ada analisis di browser ini. Mulai dari menu Analisis.</p>
     </div>
     <div class="form-actions">
-      <a class="btn btn-primary" href="./ranking/">Ranking Comparison</a>
-      <a class="btn btn-secondary" href="./analysis/">Analisis LCS</a>
+      <a class="btn btn-primary" id="open-last" href="./analisis/">Buka Analisis</a>
       <a class="btn btn-secondary" href="./performance/">Performance Analysis</a>
     </div>
   </div>
@@ -89,9 +116,9 @@
 
 <section class="card mt-lg">
   <h2>Apa yang diukur LCS di sini?</h2>
-  <p class="muted" style="margin-bottom:0">LCS mencari subsequence terpanjang berisi Player ID yang urutan relatifnya sama pada ranking Overall dan ranking Potential.
-    Angka <em>LCS Similarity = panjang LCS / ukuran populasi × 100%</em> adalah proporsi tersebut — <strong>bukan</strong> korelasi statistik,
-    <strong>bukan</strong> persentase pemain dengan peringkat identik, dan <strong>bukan</strong> ukuran kualitas pemain.</p>
+  <p class="muted" style="margin-bottom:0">LCS mencari deretan pemain terpanjang yang urutannya sama di ranking Overall dan Potential.
+    <em>LCS Similarity = panjang LCS / ukuran populasi × 100%</em>. Makin tinggi nilainya, makin mirip kedua urutan.
+    Nilai ini <strong>bukan</strong> korelasi statistik dan <strong>bukan</strong> persentase pemain dengan peringkat identik.</p>
 </section>
 
   </main>
@@ -107,22 +134,36 @@
   </footer>
 
   <script>window.LCS_STATIC={base:"./",limits:{"max_population":3000,"max_benchmark_n":2000,"max_benchmark_sizes":12,"max_repetitions":20,"max_dp":15,"baseline_trials":30}};</script>
-  <script src="./static/js/app.js?v=3"></script>
-  <script src="./static/js/dropdown.js?v=2"></script>
+  <script src="./static/js/app.js?v=8"></script>
+  <script src="./static/js/dropdown.js?v=3"></script>
+  <script src="./static/js/nav.js?v=4"></script>
   
 <script>
   (function () {
     var last = App.store.get("lastRun");
     if (!last) return;
-    var el = document.getElementById("last-run");
-    el.innerHTML =
-      '<dl class="kv">' +
-      "<dt>Populasi</dt><dd>" + App.esc(last.criteria) + "</dd>" +
-      "<dt>Ukuran</dt><dd>" + App.fmtInt(last.size) + " pemain</dd>" +
-      "<dt>Panjang LCS</dt><dd>" + App.fmtInt(last.lcs) + "</dd>" +
-      "<dt>LCS Similarity</dt><dd>" + App.fmtPct(last.similarity) + "</dd>" +
-      "<dt>Waktu</dt><dd>" + App.esc(new Date(last.at).toLocaleString("id-ID")) + "</dd>" +
-      "</dl>";
+    var ring = document.getElementById("sim-ring");
+    if (ring && typeof last.similarity === "number") {
+      var pct = last.similarity; 
+      ring.style.setProperty("--p", Math.max(0, Math.min(100, pct)).toFixed(1));
+      document.getElementById("sim-ring-text").innerHTML = Math.round(pct) + "<small>%</small>";
+      ring.setAttribute("aria-label", "LCS Similarity analisis terakhir: " + App.fmtPct(last.similarity));
+    }
+    
+    var openLast = document.getElementById("open-last");
+    if (last.query) openLast.href = openLast.getAttribute("href") + "?" + last.query + "#ranking";
+    var time = document.getElementById("last-time");
+    time.textContent = new Date(last.at).toLocaleString("id-ID");
+    time.classList.remove("hidden");
+    var bar = Math.max(0, Math.min(100, Number(last.similarity) || 0)).toFixed(1);
+    document.getElementById("last-run").innerHTML =
+      '<div class="last-tiles">' +
+      '<div class="tile"><div class="tile-label">Ukuran populasi</div><div class="tile-value">' + App.fmtInt(last.size) + "<small>pemain</small></div></div>" +
+      '<div class="tile"><div class="tile-label">Panjang LCS</div><div class="tile-value">' + App.fmtInt(last.lcs) + "<small>ID</small></div></div>" +
+      '<div class="tile tile-lime"><div class="tile-label">LCS Similarity</div><div class="tile-value">' + App.esc(App.fmtPct(last.similarity)) + "</div>" +
+      '<div class="meter" aria-hidden="true"><span style="width:' + bar + '%"></span></div></div>' +
+      "</div>" +
+      '<p class="last-pop">Populasi: <b>' + App.esc(last.criteria) + "</b></p>";
   })();
 </script>
 

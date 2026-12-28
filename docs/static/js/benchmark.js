@@ -5,9 +5,11 @@
   // Warna seri diambil dari CSS (--color-iterative / --color-recursive) agar satu sumber dengan tema.
   var css = getComputedStyle(document.documentElement);
   function cssVar(name, fallback) { return (css.getPropertyValue(name) || "").trim() || fallback; }
-  var COLORS = { iterative: cssVar("--color-iterative", "#5B4BC4"), recursive: cssVar("--color-recursive", "#D1567F") };
-  var INK = cssVar("--color-text", "#141416"), MUTED = "#6B6B78", GRID = "#ECEBF3";
+  var COLORS = { iterative: cssVar("--color-iterative", "#C6F27A"), recursive: cssVar("--color-recursive", "#F0A86A") };
+  var INK = cssVar("--color-text", "#EEF3EA"), MUTED = cssVar("--chart-muted", "#96A38F"), GRID = cssVar("--chart-grid", "rgba(255,255,255,0.07)");
+  var AXIS = cssVar("--chart-axis", "rgba(255,255,255,0.14)"), CROSSHAIR = cssVar("--chart-crosshair", "rgba(255,255,255,0.28)");
   var FONT = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif";
+  var MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
   var chart = null, metric = "time", hidden = [false, false];
   var last = null;
 
@@ -60,7 +62,7 @@
     }
   });
 
-  /* ---------- Grafik: satu kanvas, tiga metrik (tab), legenda bisa diklik ---------- */
+  /* ---------- Grafik: satu kanvas, empat metrik (tab), legenda bisa diklik ---------- */
   var nfTip = function (v) {
     var d = v < 1 ? 3 : 2;
     return new Intl.NumberFormat("id-ID", { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
@@ -70,47 +72,38 @@
   // Nilai 0 ns berarti durasi di bawah resolusi timer: tidak digambar (null), bukan dianggap 0.
   var METRICS = {
     time: {
-      title: "Waktu eksekusi (median)", unit: "ms",
-      sub: "milidetik terhadap ukuran input n (= m), makin rendah makin baik",
+      title: "Visualisasi Pertumbuhan Running Time", unit: "ms", axis: "Running Time (milidetik / ms)",
+      sub: "Perbandingan kurva waktu eksekusi (median) terhadap penambahan ukuran input n.",
       it: function (x) { return x.iterative_ns > 0 ? x.iterative_ns / 1e6 : null; },
       rec: function (x) { return x.recursive_memo_ns > 0 ? x.recursive_memo_ns / 1e6 : null; }
     },
+    ops: {
+      title: "Visualisasi Pertumbuhan Operasi Dasar", unit: "operasi", axis: "Total Operasi Dasar",
+      sub: "Jumlah perbandingan elemen terhadap penambahan ukuran input n.",
+      it: function (x) { return x.n * x.m; },
+      rec: function (x) { return Math.round(x.recursive_cells_ratio * x.n * x.m); }
+    },
     cell: {
-      title: "Waktu (ternormalisasi) per state potensial (n × m)", unit: "ns / state",
-      sub: "nanodetik per state = waktu median ÷ (n × m). Garis yang datar adalah indikasi empiris pertumbuhan O(n × m), bukan bukti matematis",
+      title: "Waktu per State", unit: "ns / state", axis: "Waktu per state (ns)",
+      sub: "Waktu median ÷ (n × m). Garis yang cenderung datar menunjukkan pertumbuhan O(n × m).",
       it: function (x) { return x.iterative_ns > 0 ? perCell(x.iterative_ns, x) : null; },
       rec: function (x) { return x.recursive_memo_ns > 0 ? perCell(x.recursive_memo_ns, x) : null; }
     },
     mem: {
-      title: "Alokasi heap per eksekusi", unit: "MB",
-      sub: "megabyte yang dialokasikan di heap per eksekusi (tabel DP/memo int32 + hasil)",
+      title: "Alokasi Heap per Eksekusi", unit: "MB", axis: "Alokasi heap (MB)",
+      sub: "Memori yang dialokasikan setiap kali algoritma dijalankan.",
       it: function (x) { return x.iterative_alloc_bytes / 1048576; },
       rec: function (x) { return x.recursive_memo_alloc_bytes / 1048576; }
     }
   };
 
   var METRIC_NOTES = {
-    time: "Median dari " + "beberapa pengulangan per ukuran; tiap sampel minimal 1 ms (eksekusi singkat diulang lalu dirata-rata).",
-    cell: "Penyebut n × m adalah jumlah state potensial. Iteratif mengisi semuanya; rekursif + memo dapat menghitung hanya sebagian, sehingga nilainya dinormalisasi terhadap state potensial, bukan state yang benar-benar dihitung.",
-    mem: "Diukur dari runtime.MemStats.TotalAlloc per eksekusi; bukan peak RAM dan tidak menghitung stack rekursi sebagai heap."
+    time: "",
+    ops: "Iteratif menghitung semua n × m state. Rekursif hanya menghitung state yang dibutuhkan.",
+    cell: "Kenaikan kecil pada n besar wajar karena akses memori melambat.",
+    mem: "Tidak termasuk stack rekursi."
   };
 
-  function hexToRgba(hex, a) {
-    var h = hex.replace("#", "");
-    if (h.length === 3) h = h.replace(/./g, "$&$&");
-    var n = parseInt(h, 16);
-    return "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")";
-  }
-  function areaFill(color) {
-    return function (ctx) {
-      var area = ctx.chart.chartArea;
-      if (!area) return hexToRgba(color, 0);
-      var g = ctx.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
-      g.addColorStop(0, hexToRgba(color, 0.22));
-      g.addColorStop(1, hexToRgba(color, 0));
-      return g;
-    };
-  }
   function nearlyEqual(a, b) { return a != null && b != null && Math.abs(a - b) <= 0.01 * Math.max(Math.abs(a), Math.abs(b), 1e-12); }
 
   // Garis vertikal putus-putus di posisi n yang sedang disorot.
@@ -121,7 +114,7 @@
       if (!act.length) return;
       var x = act[0].element.x, a = c.chartArea, g = c.ctx;
       g.save();
-      g.strokeStyle = "rgba(20,20,22,0.25)"; g.lineWidth = 1; g.setLineDash([3, 3]);
+      g.strokeStyle = CROSSHAIR; g.lineWidth = 1; g.setLineDash([3, 3]);
       g.beginPath(); g.moveTo(x, a.top); g.lineTo(x, a.bottom); g.stroke();
       g.restore();
     }
@@ -139,7 +132,7 @@
         if (k < 0) return;
         labels.push({ x: meta.data[k].x, y: meta.data[k].y, v: ds.data[k].y, text: ds.shortLabel });
       });
-      if (labels.length === 2 && nearlyEqual(labels[0].v, labels[1].v)) labels = [{ x: labels[0].x, y: labels[0].y, text: "Iteratif = Rekursif" }];
+      if (labels.length === 2 && nearlyEqual(labels[0].v, labels[1].v)) labels = [{ x: labels[0].x, y: labels[0].y, text: labels[0].v === labels[1].v ? "Iteratif = Rekursif" : "Iteratif ≈ Rekursif" }];
       if (labels.length === 2 && Math.abs(labels[0].y - labels[1].y) < 16) {
         var top = labels[0].y < labels[1].y ? labels[0] : labels[1];
         top.y -= 16 - Math.abs(labels[0].y - labels[1].y);
@@ -158,12 +151,13 @@
     if (!last || t.opacity === 0 || !t.dataPoints || !t.dataPoints.length) { tip.classList.add("hidden"); return; }
     var i = t.dataPoints[0].dataIndex, x = last.measurements[i], def = METRICS[metric];
     var a = def.it(x), b = def.rec(x);
-    var fmtV = function (v) { return v == null ? "&lt; resolusi timer" : nfTip(v) + " " + def.unit; };
+    var fmtV = function (v) { return v == null ? "&lt; resolusi timer" : (metric === "ops" ? App.fmtInt(v) : nfTip(v)) + " " + def.unit; };
     var html = '<div class="tip-title">n = ' + App.fmtInt(x.n) + "</div>";
     if (!hidden[0]) html += '<div class="tip-row"><span class="tip-key"><i class="tip-dot" style="background:' + COLORS.iterative + '"></i>Iteratif</span><b>' + fmtV(a) + "</b></div>";
     if (!hidden[1]) html += '<div class="tip-row"><span class="tip-key"><i class="tip-dot sq" style="background:' + COLORS.recursive + '"></i>Rekursif</span><b>' + fmtV(b) + "</b></div>";
     var note;
-    if (metric === "mem") note = nearlyEqual(a, b) ? "Alokasi heap sama" : "Alokasi heap rekursif " + nf1.format(b / a) + "× iteratif";
+    if (metric === "ops") note = "Rekursif menghitung " + App.fmtPct(100 * b / a) + " dari operasi iteratif";
+    else if (metric === "mem") note = nearlyEqual(a, b) ? "Alokasi heap sama" : "Alokasi heap rekursif " + nf1.format(b / a) + "× iteratif";
     else if (a == null || b == null) note = "Rasio tidak dihitung (di bawah resolusi timer)";
     else if (b >= a) note = "Rekursif " + nf1.format(b / a) + "× lebih lambat";
     else note = "Rekursif " + nf1.format(a / b) + "× lebih cepat";
@@ -174,6 +168,8 @@
     tip.style.left = (cx + 14 + w > box ? Math.max(0, cx - 14 - w) : cx + 14) + "px";
   }
 
+  function nLabel(x) { return "n = " + App.fmtInt(x.n); }
+
   function drawChart() {
     if (!last) return;
     var m = last.measurements, def = METRICS[metric];
@@ -183,12 +179,13 @@
     var ds = function (label, short, f, color, shape, dash, order, i) {
       return {
         label: label, shortLabel: short, order: order, hidden: hidden[i],
-        data: m.map(function (x) { return { x: x.n, y: f(x) }; }),
-        borderColor: color, backgroundColor: areaFill(color), fill: "origin", borderDash: dash,
-        borderWidth: 2.5, tension: 0, spanGaps: true,
+        data: m.map(function (x) { return { x: nLabel(x), y: f(x) }; }),
+        borderColor: color, backgroundColor: color, fill: false, borderDash: dash,
+        // "monotone": garis melengkung halus tetapi tidak pernah melewati nilai titik di sekitarnya.
+        borderWidth: 2.5, cubicInterpolationMode: "monotone", spanGaps: true,
         // Segitiga dibuat sedikit lebih besar agar luasnya setara dengan titik bulat.
         pointStyle: shape, pointRadius: shape === "triangle" ? 6 : 4.5, pointHoverRadius: shape === "triangle" ? 8.5 : 7,
-        pointBackgroundColor: color, pointBorderColor: "#fff", pointBorderWidth: 2, pointHoverBorderWidth: 2
+        pointBackgroundColor: color, pointBorderColor: "#111912", pointBorderWidth: 2, pointHoverBorderWidth: 2
       };
     };
     if (chart) chart.destroy();
@@ -196,6 +193,7 @@
     chart = new Chart($("chart"), {
       type: "line",
       data: {
+        labels: m.map(nLabel),
         datasets: [
           ds("Iteratif (Bottom-Up)", "Iteratif", def.it, COLORS.iterative, "circle", [], 1, 0),
           ds("Rekursif + Memoization", "Rekursif", def.rec, COLORS.recursive, "triangle", [7, 5], 0, 1)
@@ -205,25 +203,26 @@
         responsive: true, maintainAspectRatio: false,
         animation: { duration: 350 },
         interaction: { mode: "index", intersect: false },
-        layout: { padding: { top: 6, right: 8 } },
+        layout: { padding: { top: 6, right: 12 } },
         plugins: { legend: { display: false }, tooltip: { enabled: false, external: externalTip } },
         scales: {
           x: {
-            type: "linear", beginAtZero: true, grid: { display: false }, border: { color: "#E4E3EC" },
-            title: { display: true, text: "ukuran input n (= m)", color: MUTED, font: { family: FONT, size: 12 } },
-            ticks: { color: MUTED, font: { family: FONT }, callback: function (v) { return App.fmtInt(v); } }
+            // Sumbu kategori: jarak antar ukuran n dibuat sama, sehingga n kecil tidak menumpuk di kiri.
+            type: "category", grid: { display: false }, border: { color: AXIS },
+            title: { display: true, text: "Ukuran Input (n = m, jumlah pemain)", color: MUTED, font: { family: FONT, size: 12 } },
+            ticks: { color: MUTED, font: { family: MONO } }
           },
           y: {
-            beginAtZero: true, grid: { color: GRID }, border: { display: false },
-            title: { display: true, text: def.unit, color: MUTED, font: { family: FONT, size: 12 } },
-            ticks: { color: MUTED, font: { family: FONT }, callback: function (v) { return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 }).format(v); } }
+            beginAtZero: true, grid: { color: GRID }, border: { color: AXIS },
+            title: { display: true, text: def.axis, color: MUTED, font: { family: FONT, size: 12 } },
+            ticks: { color: MUTED, font: { family: MONO }, callback: function (v) { return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 }).format(v); } }
           }
         }
       },
       plugins: [crosshair, endLabels]
     });
     var zero = m.some(function (x) { return x.iterative_ns <= 0 || x.recursive_memo_ns <= 0; });
-    $("chart-foot").classList.toggle("hidden", !(zero && metric !== "mem"));
+    $("chart-foot").classList.toggle("hidden", !(zero && (metric === "time" || metric === "cell")));
     $("metric-note").textContent = METRIC_NOTES[metric];
   }
 
@@ -245,6 +244,27 @@
   });
   $("chart").addEventListener("mouseleave", function () { $("chart-tip").classList.add("hidden"); });
 
+  // Unduh PNG: judul + grafik di atas latar kartu (kanvas asli transparan).
+  $("chart-png").addEventListener("click", function () {
+    if (!last || !chart) return;
+    // Gambar ulang tanpa animasi supaya sorotan kursor tidak ikut terunduh.
+    drawChart(); chart.stop(); chart.update("none");
+    var src = $("chart"), k = src.width / src.clientWidth, pad = 24 * k, head = 64 * k;
+    var out = document.createElement("canvas"), g = out.getContext("2d");
+    out.width = src.width + 2 * pad; out.height = src.height + head + 2 * pad;
+    g.fillStyle = cssVar("--color-surface", "#1E1E1E"); g.fillRect(0, 0, out.width, out.height);
+    g.textBaseline = "top";
+    g.fillStyle = INK; g.font = "600 " + 18 * k + "px " + FONT;
+    g.fillText(METRICS[metric].title, pad, pad, src.width);
+    g.fillStyle = MUTED; g.font = 12 * k + "px " + FONT;
+    g.fillText(last.pattern_label + " · seed " + last.seed + " · " + last.repetitions + " pengulangan", pad, pad + 28 * k, src.width);
+    g.drawImage(src, pad, pad + head);
+    var a = document.createElement("a");
+    a.href = out.toDataURL("image/png");
+    a.download = "grafik_" + metric + "_" + last.pattern + "_seed" + last.seed + ".png";
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+
   /* ---------- Kartu ringkasan ---------- */
   function setKpi(k, label, value, sub) {
     $(k + "-label").textContent = label; $(k + "-value").textContent = value; $(k + "-sub").textContent = sub;
@@ -262,7 +282,7 @@
     // 2. Rentang waktu per sel untuk n ≥ 100 (bukti empiris O(n × m)).
     var big = both.filter(function (x) { return x.n >= 100; });
     if (big.length < 2) {
-      setKpi("k2", "Waktu per state potensial, iteratif (n ≥ 100)", "–", "Butuh ≥ 2 ukuran n ≥ 100 yang waktunya terukur.");
+      setKpi("k2", "Waktu per state, iteratif (n ≥ 100)", "–", "Butuh ≥ 2 ukuran n ≥ 100 yang waktunya terukur.");
     } else {
       var rng = function (key) {
         var v = big.map(function (x) { return perCell(x[key], x); });
@@ -271,8 +291,8 @@
       var it = rng("iterative_ns"), rec = rng("recursive_memo_ns");
       var span = function (r) { return nf1.format(r[0]) === nf1.format(r[1]) ? nf1.format(r[0]) : nf1.format(r[0]) + "–" + nf1.format(r[1]); };
       var stable = it[1] / it[0] <= 2 && rec[1] / rec[0] <= 2;
-      setKpi("k2", "Waktu per state potensial, iteratif (n ≥ 100)", span(it) + " ns",
-        "rekursif " + span(rec) + " ns" + (stable ? " · rentang sempit: indikasi empiris O(n × m)" : ""));
+      setKpi("k2", "Waktu per state, iteratif (n ≥ 100)", span(it) + " ns",
+        "rekursif " + span(rec) + " ns" + (stable ? " · stabil, sesuai O(n × m)" : ""));
     }
     // 3. Alokasi heap (TotalAlloc) pada n terbesar.
     var lg = m[m.length - 1];
@@ -290,7 +310,7 @@
     var big = m.filter(function (x) { return x.n >= 100; });
     var el = $("per-cell-note");
     if (big.length < 2) {
-      el.textContent = "Kolom “/ state” = waktu median ÷ (n × m). Jalankan beberapa ukuran ≥ 100 untuk melihat apakah nilainya stabil (indikasi empiris O(n × m)).";
+      el.textContent = "Jalankan minimal dua ukuran n ≥ 100 untuk melihat apakah waktu per state stabil.";
       return;
     }
     function range(key) {
@@ -299,11 +319,12 @@
     }
     var it = range("iterative_ns"), rec = range("recursive_memo_ns");
     var sizeRatio = big[big.length - 1].n * big[big.length - 1].m / (big[0].n * big[0].m);
-    el.textContent = "Kolom “/ state” = waktu median ÷ (n × m). Untuk n ≥ 100, jumlah state potensial naik " + nfCell.format(sizeRatio).replace(/,00$/, "") +
-      "× (dari n = " + App.fmtInt(big[0].n) + " ke " + App.fmtInt(big[big.length - 1].n) + "), sedangkan waktu per state iteratif berada di " +
-      nfCell.format(it[0]) + "–" + nfCell.format(it[1]) + " ns dan rekursif " + nfCell.format(rec[0]) + "–" + nfCell.format(rec[1]) +
-      " ns. Bila waktu per state tetap dalam rentang yang sempit (tidak ikut naik sebanding n), itu indikasi empiris bahwa waktu tumbuh sesuai O(n × m) — bukan bukti matematis; buktinya adalah analisis jumlah state di kartu Kompleksitas. " +
-      "Kenaikan kecil pada n besar wajar karena efek cache memori.";
+    var stable = it[1] / it[0] <= 2 && rec[1] / rec[0] <= 2;
+    el.textContent = "Dari n = " + App.fmtInt(big[0].n) + " ke " + App.fmtInt(big[big.length - 1].n) + ", jumlah state naik " +
+      nfCell.format(sizeRatio).replace(/,00$/, "") + "×, sedangkan waktu per state berkisar " +
+      nfCell.format(it[0]) + "–" + nfCell.format(it[1]) + " ns (iteratif) dan " + nfCell.format(rec[0]) + "–" + nfCell.format(rec[1]) + " ns (rekursif). " +
+      (stable ? "Nilainya relatif stabil, sesuai dengan pertumbuhan O(n × m)."
+        : "Nilainya masih bervariasi; tambah pengulangan atau tutup aplikasi lain, lalu ukur ulang.");
   }
 
   function render(d) {
@@ -314,7 +335,7 @@
     kpis(m);
     drawChart();
 
-    METRIC_NOTES.time = "Median dari " + d.repetitions + " pengulangan per ukuran (seed " + d.seed + "); tiap sampel minimal 1 ms, eksekusi singkat diulang lalu dirata-rata.";
+    METRIC_NOTES.time = "Median dari " + d.repetitions + " pengulangan per ukuran (seed " + d.seed + ").";
     $("metric-note").textContent = METRIC_NOTES[metric];
     $("bench-sub").textContent = d.pattern_label + " · seed " + d.seed + " · " + d.repetitions + " pengulangan per ukuran · waktu = median";
     $("tb-bench").innerHTML = m.map(function (x) {
@@ -336,9 +357,7 @@
       "<dt>CPU</dt><dd>" + App.esc((e.cpu_model || "–") + " · " + e.num_cpu + " core") + "</dd>" +
       "<dt>Pola input</dt><dd>" + App.esc(d.pattern_label) + "</dd>" +
       "<dt>Seed</dt><dd>" + d.seed + "</dd>" +
-      "<dt>Pengulangan</dt><dd>" + d.repetitions + "</dd>" +
-      "<dt>Metode ukur</dt><dd>" + App.esc(e.timer) + "</dd>" +
-      "<dt>Statistik</dt><dd>" + App.esc(e.statistic) + "</dd>";
+      "<dt>Pengulangan</dt><dd>" + d.repetitions + " kali per ukuran, diambil mediannya</dd>";
   }
 
   $("export").addEventListener("click", function () {

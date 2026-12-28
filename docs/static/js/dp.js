@@ -1,17 +1,19 @@
-/* Halaman DP Visualization. */
+/* Card Tabel DP di halaman Analisis. */
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var last = null;
 
-  var form = new App.PopulationForm($("population-form"), { max: App.limits.maxDP });
-  var run = form.onSubmit(async function (cfg) {
-    last = await App.api("/api/lcs/dp-table", cfg);
+  /** Isi card Tabel DP dari response /api/lcs/dp-table. mainLcs = panjang LCS populasi utama. */
+  App.views.dp = function (d, mainLcs) {
+    last = d;
+    var full = d.population.size, shown = d.x.length;
+    $("dp-snippet").classList.toggle("hidden", shown >= full);
+    $("dp-snippet").textContent = shown >= full ? "" :
+      "Cuplikan " + App.fmtInt(shown) + " dari " + App.fmtInt(full) + " pemain. Panjang LCS di sini " + App.fmtInt(d.lcs_length) +
+      "; untuk seluruh pemain hasilnya " + App.fmtInt(mainLcs) + ".";
     render();
-    $("results").classList.remove("hidden");
-  }, "Membangun tabel…");
-
-  form.filtersLoaded.then(function () { if (form.hasQuery) run(); });
+  };
 
   document.querySelectorAll('input[name="view"]').forEach(function (r) {
     r.addEventListener("change", render);
@@ -55,7 +57,7 @@
 
     $("dp-note").textContent = memo
       ? "Rekursif menghitung " + App.fmtInt(d.recursive_computed_cells) + " dari " + App.fmtInt(d.total_cells) +
-        " sel (" + App.fmtPct(100 * d.recursive_computed_cells / Math.max(1, d.total_cells)) + "). Sel bertanda · bernilai −1 (sentinel) karena tidak pernah dikunjungi."
+        " sel (" + App.fmtPct(100 * d.recursive_computed_cells / Math.max(1, d.total_cells)) + "). Sel bertanda · tidak pernah dihitung."
       : "Iteratif mengisi seluruh " + App.fmtInt(d.total_cells) + " sel. Panjang LCS = DP[" + d.x.length + "][" + d.y.length + "] = " + d.lcs_length + ".";
 
     var set = new Set(d.lcs_ids);
